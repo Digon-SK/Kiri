@@ -1,7 +1,7 @@
 # Kiri
 
 Juego de acción y aventura en mundo abierto: Japón, 1868. Un chico corriente de 19 años acaba entre
-samuráis. Hecho sobre **Angelical Engine**, un motor propio en C++20 + Vulkan (repositorio privado, en
+samuráis. Hecho sobre **Angelical Engine**, un motor propio en C++23 + Vulkan (repositorio privado, en
 `angelical/` como submódulo). Todo el código, los modelos y las animaciones son originales; las fotos
 de las texturas tienen sus créditos en [assets/source_photos/CREDITS.md](assets/source_photos/CREDITS.md).
 
