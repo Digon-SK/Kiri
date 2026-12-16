@@ -535,6 +535,16 @@ void SamuraiGame::onInit(Engine& e) {
     pd.maxHealth = 120.0f;
     pd.name = "Samurai";
     m_player.create(e, m_meshes, pd, kPlayerGroup);
+    if (const char* pa = std::getenv("HZ_PLAYER_AT"); pa && e.worldMap) {  // pruebas: "lon,lat[,rumbo[,altura]]", tambien en el agua
+        double lon = 0, lat = 0, hd = 0, up = 0;
+        if (std::sscanf(pa, "%lf,%lf,%lf,%lf", &lon, &lat, &hd, &up) >= 2) {
+            dvec3 p = e.worldMap->fromLonLat(lon, lat);
+            p.y = e.terrain->height(p.x, p.z);
+            HZ_INFO("HZ_PLAYER_AT: suelo %.2f m", p.y);
+            if (up > 0.0) p.y = std::max(p.y, double(e.water.restLevel(p.x, p.z))) + up;
+            m_player.respawn(e, p, float(glm::radians(hd)));
+        }
+    }
 
     // Arquitectura y cascadas de los parajes (antes de la vegetacion: anaden zonas despejadas)
     if (e.worldMap) {
@@ -976,11 +986,12 @@ void SamuraiGame::onUpdate(Engine& e, float dt) {
     }
     // Pruebas del personaje: "angulo,distancia,altura[,ratio[,accion]]" -> camara que orbita al jugador
     // (angulo 0 = de frente) y el jugador anda/corre en linea recta (ratio 0..3); accion: a = cortes
-    // ligeros, h = pesados, j = saltos, g = guardia, d = esquivas
+    // ligeros, h = pesados, j = saltos, c = cajas que caen, g = guardia, d = esquivas
     if (const char* cv = std::getenv("HZ_CHAR_VIEW"); cv && !m_freeCam) {
-        float ang = 0.0f, dist = 2.5f, hgt = 0.3f, ratio = 0.0f;
+        float ang = 0.0f, dist = 2.5f, hgt = 0.3f, ratio = 0.0f, above = 0.0f;  // above: camara por encima de lo que mira
         char act = 0;
-        const int n = std::sscanf(cv, "%f,%f,%f,%f,%c", &ang, &dist, &hgt, &ratio, &act);
+        const int n = std::sscanf(cv, "%f,%f,%f,%f,%c,%f", &ang, &dist, &hgt, &ratio, &act, &above);
+        m_hideHud = above > 0.0f;
         if (n >= 3) {
             m_showHelp = false;
             if (ratio > 0.0f) {  // en circulo (radio ~8 m): se ve tambien la inclinacion en la curva
@@ -994,12 +1005,16 @@ void SamuraiGame::onUpdate(Engine& e, float dt) {
                 if (act == 'a') m_player.attack(AttackKind::Light, m_player.heading());
                 if (act == 'h') m_player.attack(AttackKind::Heavy, m_player.heading());
                 if (act == 'j') m_player.jump(e);
+                if (static int dropped = 0; act == 'c' && dropped < 3) {
+                    const float s = float(dropped++) - 1.0f;
+                    spawnCrate(e, m_player.position(e.physics) + dvec3(m_player.forward() * 2.2f) + dvec3(s * 1.6f, 3.0 + s, 0), vec3(0.0f));
+                }
                 if (act == 'd') m_player.dodge(e, vec2(m_player.forward().x, m_player.forward().z));
             }
             m_player.setGuard(act == 'g' && std::fmod(m_time, 3.0f) > 1.0f);
             const dvec3 focus = m_player.position(e.physics) + dvec3(0.0, double(hgt), 0.0);
             const vec3 dir = glm::angleAxis(glm::radians(ang), vec3(0, 1, 0)) * m_player.forward();
-            e.camera.position = focus + dvec3(dir * dist);
+            e.camera.position = focus + dvec3(dir * dist) + dvec3(0.0, double(above), 0.0);
             const vec3 d = glm::normalize(vec3(focus - e.camera.position));
             e.camera.yaw = std::atan2(-d.x, -d.z);
             e.camera.pitch = std::asin(glm::clamp(d.y, -1.0f, 1.0f));
@@ -1023,6 +1038,10 @@ void SamuraiGame::onUpdate(Engine& e, float dt) {
     }
     m_particles.erase(std::remove_if(m_particles.begin(), m_particles.end(), [](const Particle& p) { return p.life <= 0.0f; }),
                       m_particles.end());
+    // Agua: salpicadura al caer y rociones al correr por agua somera
+    if (m_player.created()) waterEffects(e, m_player, dt);
+    for (Enemy& en : m_enemies)
+        if (en.body && en.body->created()) waterEffects(e, *en.body, dt);
     // Brasas de las hogueras
     for (size_t i = 0; i < m_fires.size(); ++i)
         if (hashf(u32(m_time * 60.0f) + u32(i) * 97u) < 0.12f)
@@ -1063,6 +1082,11 @@ void SamuraiGame::onFixedUpdate(Engine& e, float dt) {
             bodies[i]->nudge(-push);
             bodies[j]->nudge(push);
         }
+    // el agua sigue al jugador (o a la camara libre) y la mueven los cuerpos que se meten en ella
+    e.waterFocus = m_player.created() && glm::length(vec3(m_player.feet() - e.camera.position)) < 60.0f ? m_player.feet() : e.camera.position;
+    m_player.stirWater(e, dt);
+    for (Enemy& en : m_enemies) en.body->stirWater(e, dt);
+    for (Crate& c : m_crates) e.water.floatBox(c.body, vec3(0.45f));
     resolveCombat(e);
     m_player.storeBlade(e.physics);
     for (Enemy& en : m_enemies) en.body->storeBlade(e.physics);
@@ -1197,6 +1221,34 @@ void SamuraiGame::burst(const dvec3& p, const vec3& dir, int count, const vec3& 
     }
 }
 
+void SamuraiGame::waterEffects(Engine& e, Samurai& s, float dt) {
+    float& timer = &s == &m_player ? m_playerSplashT : [&]() -> float& {
+        for (Enemy& en : m_enemies)
+            if (en.body.get() == &s) return en.splashT;
+        return m_playerSplashT;
+    }();
+    const dvec3 feet = s.feet();
+    const dvec3 surf(feet.x, double(s.waterLevel()), feet.z);
+    // caida al agua: 70 kg que las columnas de agua tienen que frenar. ICO salpica a partir de 5 unidades por
+    // fotograma (1,25 m/s) y pone la salpicadura dos fotogramas por delante del cuerpo
+    if (const float v = s.takeSplash(); v > 1.25f) {
+        const vec3 hv = s.velocity() * 0.08f;
+        e.water.impact(surf + dvec3(hv.x, 0.0, hv.z), 0.30f, 70.0f * v, true);
+    }
+    timer -= dt;
+    const float depth = s.waterDepth();
+    const vec3 vel = s.velocity();
+    const float speed = glm::length(vec2(vel.x, vel.z));
+    // rociones: corriendo con el agua por las espinillas o las rodillas
+    if (depth > 0.12f && depth < 1.1f && !s.swimming() && speed > 1.2f && timer <= 0.0f) {
+        timer = speed > 3.0f ? 0.12f : 0.22f;
+        e.water.droplets(surf + dvec3(vel.x * 0.15, 0.0, vel.z * 0.15), vec3(vel.x * 0.35f, 1.1f + speed * 0.25f, vel.z * 0.35f), speed > 3.0f ? 9 : 5, 0.5f);
+    } else if (s.swimming() && speed > 0.5f && timer <= 0.0f) {  // brazadas
+        timer = 0.45f;
+        e.water.droplets(surf + dvec3(vel.x * 0.4, 0.0, vel.z * 0.4), vec3(0.0f, 1.2f, 0.0f), 5, 0.6f);
+    }
+}
+
 void SamuraiGame::message(const std::string& text, const vec4& color, float duration) {
     m_messages.push_back({text, color, 0.0f, duration});
     if (m_messages.size() > 4) m_messages.erase(m_messages.begin());
@@ -1239,10 +1291,6 @@ void SamuraiGame::devKeys(Engine& e) {
     if (in.pressed(Key::F3)) {
         s.post.bloom = BloomMode((int(s.post.bloom) + 1) % int(BloomMode::Count));
         info(toString(s.post.bloom));
-    }
-    if (in.pressed(Key::F4)) {
-        s.post.tonemapper = Tonemapper((int(s.post.tonemapper) + 1) % int(Tonemapper::Count));
-        info(std::string("Tonemapper: ") + toString(s.post.tonemapper));
     }
     if (in.pressed(Key::F5)) cycleColorPreset(s.post);
     if (in.pressed(Key::Y)) {
@@ -1512,7 +1560,7 @@ void SamuraiGame::drawHud(Engine& e) {
             "Tab liberar raton - H ocultar ayuda",
             "",
             "SANDBOX: G ronin - B lanzar caja - K ragdoll",
-            "GRAFICOS: F1 estilo - F2 luz - F3 bloom - F4 tono",
+            "GRAFICOS: F1 estilo - F2 luz - F3 bloom",
             "F5 color YCbCr - F6 contornos - F7 PSX - F8 DOF",
             "F9 calidad - [ ] hora - T tiempo - Inicio libre",
             "Y trails (estelas)",

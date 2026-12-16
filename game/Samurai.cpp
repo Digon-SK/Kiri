@@ -193,7 +193,7 @@ float Samurai::phaseProgress() const {
 }
 
 bool Samurai::attack(AttackKind k, float heading) {
-    if (!m_created || !alive() || m_mode != BodyMode::Animated || m_airborne) return false;
+    if (!m_created || !alive() || m_mode != BodyMode::Animated || m_airborne || m_ctrl.floating) return false;
     const AttackDef& d = attackDef(k);
     bool can = m_action == Action::Ready || m_action == Action::Guard ||
                (m_action == Action::Recover && m_actionTime > attackDef(m_attack).recover * 0.45f);
@@ -209,7 +209,7 @@ bool Samurai::attack(AttackKind k, float heading) {
     return true;
 }
 
-void Samurai::setGuard(bool on) { m_wantGuard = on; }
+void Samurai::setGuard(bool on) { m_wantGuard = on && !m_ctrl.floating; }  // nadando no hay guardia
 
 bool Samurai::dodge(Engine& e, const vec2& dir) {
     (void)e;
@@ -483,8 +483,9 @@ void Samurai::updateAnimated(Engine& e, float dt) {
     case Action::Stagger: case Action::Dodge: case Action::Dead: ratio = 0.0f; break;
     default: break;
     }
+    if (m_ctrl.floating) ratio = std::min(ratio, 1.0f);  // nadando: brazada lenta
     const bool moving = ratio > 0.02f;
-    const bool strafe = m_hasFacing && moving;
+    const bool strafe = m_hasFacing && moving && !m_ctrl.floating;
     if (strafe) ratio = std::min(ratio, 1.6f);  // con objetivo fijado: paso de combate
     vec2 local(0.0f);
     if (strafe) {
@@ -511,10 +512,47 @@ void Samurai::updateAnimated(Engine& e, float dt) {
     if (m_action == Action::Dodge) vel += m_dodgeVel * glm::clamp(1.0f - m_actionTime / 0.45f, 0.0f, 1.0f);
     vel += m_pushVel;
     m_pushVel *= std::exp(-dt * 7.0f);
-    if (!m_ctrl.grounded) vel = vec2(m_ctrl.velocity.x, m_ctrl.velocity.z);  // en el aire se conserva la inercia
+    // agua: vadeando se avanza peor cuanto mas hondo; nadando, braza lenta
+    constexpr float kWadeDepth = 0.24f, kSwimDepth = 1.32f, kSwimExit = 0.06f;
+    if (m_ctrl.floating) {
+        const float sw = m_ratio > 2.5f ? 1.75f : m_ratio > 0.02f ? 1.15f * std::min(m_ratio, 1.0f) : 0.0f;
+        vel = vec2(-std::sin(m_heading), -std::cos(m_heading)) * sw + m_pushVel;
+    } else if (m_ctrl.grounded && m_waterDepth > kWadeDepth) {
+        vel *= 1.0f - 0.5f * glm::smoothstep(kWadeDepth, 1.25f, m_waterDepth);
+    }
+    if (!m_ctrl.grounded && !m_ctrl.floating) vel = vec2(m_ctrl.velocity.x, m_ctrl.velocity.z);  // en el aire se conserva la inercia
 
     m_ctrl.heading = m_heading;
+    // nivel del agua: lagos, rios y parajes; si no hay ninguno, el mar (donde el suelo queda por debajo)
+    // con su oleaje: flotando se sube y se baja con las columnas de agua de Box3D
+    m_waterLevel = e.water.restLevel(m_ctrl.position.x, m_ctrl.position.z);
+    if (m_waterLevel > -999.0f) {  // media bajo el cuerpo, sin el temblor fino: un cuerpo no sigue cada rizo
+        float o = 0.0f;
+        for (int k = 0; k < 6; ++k) {
+            const double a = double(k) * 1.0472;
+            o += e.water.offset(m_ctrl.position.x + std::cos(a) * 0.9, m_ctrl.position.z + std::sin(a) * 0.9) / 6.0f;
+        }
+        m_waterBob += (glm::clamp(o, -0.3f, 0.3f) - m_waterBob) * (1.0f - std::exp(-dt * 8.0f));
+        m_waterLevel += m_waterBob;
+    }
+    m_ctrl.floatLevel = m_waterLevel > -999.0f ? m_waterLevel - kSwimDepth : -1e30f;
+    m_ctrl.floatExit = kSwimExit;
+    const bool wasFloating = m_ctrl.floating;
+    const float vyBefore = m_ctrl.verticalSpeed();
     m_ctrl.move(e.physics, *e.terrain, vel, dt);
+    m_waterDepth = m_waterLevel > -999.0f ? std::max(0.0f, float(double(m_waterLevel) - m_ctrl.position.y)) : 0.0f;
+    if (m_ctrl.floating && !wasFloating) {
+        // al agua: una caida acaba aqui sin dano; se envaina y se suelta la guardia
+        if (vyBefore < -2.0f) m_splash = -vyBefore;
+        m_airborne = false;
+        m_jumpPrep = 0.0f;
+        m_drawn = false;
+        m_wantGuard = false;
+        if (m_action == Action::Guard) setAction(Action::Ready);
+        if (!m_ico) m_anim.stopAction(0.15f);
+    } else if (m_airborne && m_ctrl.grounded && m_waterDepth > kWadeDepth && vyBefore < -2.0f) {
+        m_splash = -vyBefore;  // caida en agua somera
+    }
     if (m_airborne && m_ctrl.grounded && m_ctrl.verticalSpeed() <= 0.0f && m_actionTime > 0.1f) {
         m_airborne = false;
         if (m_action == Action::Ready || m_action == Action::Guard) m_anim.play(&A.land, A.full, 0.04f);
@@ -556,9 +594,11 @@ void Samurai::updateIco(float dt) {
     d.attack = int(m_attack);
     d.combo = m_combo;
     d.windup = def.windup, d.strike = def.strike, d.recover = def.recover;
-    d.speed = m_ctrl.grounded ? glm::length(vec2(m_ctrl.velocity.x, m_ctrl.velocity.z)) : 0.0f;
+    d.speed = m_ctrl.grounded || m_ctrl.floating ? glm::length(vec2(m_ctrl.velocity.x, m_ctrl.velocity.z)) : 0.0f;
     d.jumped = m_airborne;
-    d.falling = !m_ctrl.grounded && !m_airborne;
+    d.falling = !m_ctrl.grounded && !m_airborne && !m_ctrl.floating;
+    d.swim = m_ctrl.floating;
+    d.waterDepth = m_waterDepth;
     const bool inAir = d.jumped || d.falling;
     if (inAir && !m_icoPrevAir) m_icoAirTop = m_ctrl.position.y;
     if (inAir) m_icoAirTop = std::max(m_icoAirTop, m_ctrl.position.y);
@@ -612,7 +652,9 @@ void Samurai::fixedUpdate(Engine& e, float dt) {
     m_flash = std::max(0.0f, m_flash - dt);
     m_staminaDelay -= dt;
     const AttackDef& def = attackDef(m_attack);
-    if (m_action != Action::Ready || m_hasFacing || m_wantGuard) {
+    if (m_ctrl.floating) {
+        m_drawn = false;  // nadando la katana va en la vaina
+    } else if (m_action != Action::Ready || m_hasFacing || m_wantGuard) {
         m_drawn = true;
         m_calm = 0.0f;
     } else if ((m_calm += dt) > 5.0f) {
@@ -713,6 +755,46 @@ void Samurai::fixedUpdate(Engine& e, float dt) {
         }
     }
     updateBlade(dt);
+}
+
+void Samurai::stirWater(Engine& e, float dt) {
+    for (float& t : m_arcTimer) t -= dt;
+    if (!m_created || dt <= 0.0f) return;
+    const dvec3 c = m_bones[0].position;
+    const float level = e.water.restLevel(c.x, c.z);
+    if (level < -999.0f || float(m_ctrl.position.y) > level + 0.6f || e.terrain->height(c.x, c.z) > level) return;
+    struct Part {
+        HumanBone bone;
+        float radius;
+    };
+    static const Part parts[] = {{HumanBone::Pelvis, 0.19f}, {HumanBone::Torso, 0.22f},   {HumanBone::Head, 0.12f},  {HumanBone::ForeArmL, 0.10f},
+                                 {HumanBone::ForeArmR, 0.10f}, {HumanBone::ShinL, 0.10f}, {HumanBone::ShinR, 0.10f}, {HumanBone::FootL, 0.10f},
+                                 {HumanBone::FootR, 0.10f}};
+    auto vel = [&](HumanBone b) {
+        vec3 v = vec3(boneEndPoint(m_bones, b) - boneEndPoint(m_prevBones, b)) / dt;  // la mano, no el codo
+        const float l = glm::length(v);
+        return l > 9.0f ? v * (l > 40.0f ? 0.0f : 9.0f / l) : v;  // (un salto grande es un teletransporte)
+    };
+    for (const Part& p : parts) e.water.push(boneEndPoint(m_bones, p.bone), p.radius, vel(p.bone));
+
+    // estelas: abanicos de arcos detras de las manos al nadar, y de las piernas al vadear
+    const bool swim = m_ctrl.floating;
+    const HumanBone lim[2] = {swim ? HumanBone::ForeArmL : HumanBone::ShinL, swim ? HumanBone::ForeArmR : HumanBone::ShinR};
+    const vec2 body(m_ctrl.velocity.x, m_ctrl.velocity.z);
+    for (int k = 0; k < 2; ++k) {
+        if (m_arcTimer[k] > 0.0f) continue;
+        const vec3 v = vel(lim[k]);
+        const vec2 vh(v.x, v.z);
+        const float s = glm::length(vh);
+        const dvec3 p = swim ? boneEndPoint(m_bones, lim[k]) : m_bones[u32(lim[k])].position;
+        if (s < (swim ? 0.7f : 0.9f) || m_waterDepth < 0.12f || std::abs(float(p.y) - m_waterLevel) > (swim ? 0.45f : 0.35f)) continue;
+        // se abren hacia atras de la marcha y hacia el lado de cada mano
+        const vec2 side(std::cos(m_heading), -std::sin(m_heading));
+        vec2 dir = glm::length(body) > 0.3f ? -glm::normalize(body) : -vh / s;
+        dir = glm::normalize(dir + side * (k == 0 ? -0.75f : 0.75f));
+        e.water.strokeArcs(p, dir, glm::clamp(0.55f + s * 0.18f, 0.6f, 1.0f));
+        m_arcTimer[k] = swim ? 0.42f : 0.30f;
+    }
 }
 
 void Samurai::draw(Engine& e, float time) const {

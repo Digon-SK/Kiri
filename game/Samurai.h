@@ -106,6 +106,14 @@ public:
     Action action() const { return m_action; }
     BodyMode bodyMode() const { return m_mode; }
     bool grounded() const { return m_ctrl.grounded; }
+    // --- Agua: a partir de ~0,24 m se mete en el agua (ondas, salpicaduras, va mas lento);
+    // a partir de 1,32 m no hace pie y nada; sale por debajo de 1,26 m
+    bool swimming() const { return m_ctrl.floating; }
+    float waterDepth() const { return m_waterDepth; }   // profundidad del agua en los pies (0 = seco)
+    float waterLevel() const { return m_waterLevel; }
+    // Empuja las columnas de agua con las partes del cuerpo metidas en ella (paso fijo, tras fixedUpdate)
+    void stirWater(Engine& e, float dt);
+    float takeSplash() { const float s = m_splash; m_splash = 0.0f; return s; }  // caida al agua (m/s), una vez
     float actionTime() const { return m_actionTime; }
     float phaseProgress() const;
     bool guarding() const { return m_action == Action::Guard; }
@@ -153,6 +161,10 @@ private:
     vec2 m_pushVel{0.0f};     // empujon de un golpe (decae)
     vec2 m_dodgeVel{0.0f};
     bool m_airborne = false;
+    float m_waterDepth = 0.0f, m_waterLevel = -1000.0f;
+    float m_waterBob = 0.0f;             // oleaje bajo el cuerpo, suavizado
+    float m_arcTimer[2] = {0.0f, 0.0f};  // estelas de las manos (o de los pies, vadeando)
+    float m_splash = 0.0f;
     // Salto con anticipacion: el impulso llega al acabar la preparacion (0,18 s parado, 0,08 s corriendo:
     // sale de la zancada). ~0,5 m de altura parado y ~0,6 m corriendo.
     float m_jumpPrep = 0.0f;

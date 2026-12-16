@@ -27,6 +27,7 @@ public:
 private:
     struct Enemy {
         std::unique_ptr<Samurai> body;
+        float splashT = 0.0f;
         RoninAI ai;
         int camp = -1;
     };
@@ -85,6 +86,7 @@ private:
     void onHit(Engine& e, Samurai& attacker, Samurai& victim, const HitResult& r, const dvec3& point, const vec3& dir);
     Samurai* pickLockTarget(Engine& e);
     void burst(const dvec3& p, const vec3& dir, int count, const vec3& color, bool emissive, float speed, float size);
+    void waterEffects(Engine& e, Samurai& s, float dt);  // salpicaduras al caer al agua y al correr por ella
     void message(const std::string& text, const vec4& color = vec4(1.0f), float duration = 2.0f);
     void cycleColorPreset(PostSettings& p);
 
@@ -118,6 +120,7 @@ private:
     std::vector<BodyId> m_staticBodies;
 
     Samurai m_player;
+    float m_playerSplashT = 0.0f;
     std::vector<Enemy> m_enemies;
     ThirdPersonCamera m_cam;
     Samurai* m_lock = nullptr;

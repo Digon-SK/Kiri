@@ -91,7 +91,7 @@ recuperación, más guardia, tambaleo, esquiva y muerte).
 | V · Rueda | Zoom de cámara (cerca/media/lejos) · ajuste fino |
 | Tab · H · Esc | Liberar ratón · ayuda · salir |
 | G / B / K | Sandbox: ronin · lanzar caja · ronin sin fuerza |
-| F1 / F2 / F3 / F4 | Estilo (gráfico / moderno / PS2 estilizado / PS2 clásico) · iluminación · bloom · tonemapper |
+| F1 / F2 / F3 | Estilo (gráfico / moderno / PS2 estilizado / PS2 clásico) · iluminación · bloom |
 | F5 / F6 / F7 / F8 | Color YCbCr · contornos · vértices PSX · profundidad de campo |
 | F9 / F10 / F11 / F12 | Calidad · wireframe · pantalla completa · vsync |
 | [ / ] · T · P | Hora −1/+1 · velocidad del tiempo · pausar física |
@@ -184,9 +184,12 @@ Todo es original y se distribuye:
 ### Herramientas de prueba (variables de entorno)
 - `HZ_SLOWMO=0.1`: cámara lenta (escala el tiempo de todo el juego).
 - `HZ_SAMURAI_DEMO=1`: duelo automático con un ronin delante, con cámara lateral y log de golpes.
-- `HZ_CHAR_VIEW=angulo,distancia,altura[,ratio[,accion]]`: cámara que orbita al jugador (0 = de
+- `HZ_CHAR_VIEW=angulo,distancia,altura[,ratio[,accion[,encima]]]`: cámara que orbita al jugador (0 = de
   frente) para revisar modelo y animaciones; con `ratio` (0–3) corre en círculo, y `accion`
-  repite a = tajos ligeros, h = pesados, j = saltos, g = guardia, d = esquivas.
+  repite a = tajos ligeros, h = pesados, j = saltos, g = guardia, d = esquivas, c = suelta tres cajas.
+  `encima` sube la cámara esos metros mirando al jugador, y quita el HUD.
+- `HZ_SCREENSHOT=ruta` con `HZ_SCREENSHOT_TIMES=t1,t2,...`: ráfaga de capturas en esos segundos de juego
+  (`ruta.0.ppm`, `ruta.1.ppm`...).
 - `HZ_INPUT_SCRIPT=1`: recorrido scriptado de controles (andar, esprintar, girar, zoom, fijar,
   atacar, guardia) inyectando entrada en `Input`, con log de estado.
 - `HZ_TOUR=1`: recorrido automático por los biomas del mapa de Japón (cámara libre, una parada
@@ -267,9 +270,9 @@ la rugosidad de cada zona. Sin el archivo, el terreno vuelve a ser procedural e 
   gigantes (cedro milenario de ~48 m, alcanforero de copa de 40 m, gajumaru gigante), visibles a
   3–4 km, y el **SLOD**: siluetas de bosque de 20–40 triángulos, coloreadas por bioma, desde los
   560 m hasta los 5,5 km.
-- **Agua**: el mar es una malla polar centrada en la cámara (densa cerca, dispersa lejos) con olas
-  Gerstner. Las olas crecen mar adentro y rompen en la orilla según la profundidad del mapa. Hay
-  espuma en las crestas y en la costa, el agua es turquesa en el sur y azul acero en el norte.
+- **Agua**: el mar es una malla polar centrada en la cámara (densa cerca, dispersa lejos). El oleaje lo
+  calcula Box3D alrededor del jugador: se mueve al nadar, al caer y con las cajas. Refleja la escena y
+  deja ver lo sumergido. Su color se elige por horas en el editor del timecyc (Ctrl+M).
   Cada lago tiene su propia rejilla, con nivel y LOD propios.
 - **Terreno**: el quadtree de LOD del motor ya hace de SLOD del terreno (nodos de hasta 16 km).
 - **Alpes japoneses** (`ALPS` en `tools/japan_map.py`). Van aparte de las demás cordilleras, con muy

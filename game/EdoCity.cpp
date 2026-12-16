@@ -553,7 +553,10 @@ void EdoCity::plan(const TerrainGenerator& gen, LandmarkSet& set) {
     m_alleyStairs = u32(m_stairs.size());
     for (float z : kAlleyStairsZ) {
         const float xb = bluffX(z);
-        const vec2 a(xb + 34.0f, z), b(xb - 30.0f, z);
+        // delante del castillo la meseta es estrecha: la escalera acaba en la calle del foso, no dentro
+        const float moatR = 2.0f * kOuterMoatC + 14.0f;
+        const float top = std::abs(z) < kInnerHalf.y + moatR ? std::max(xb - 30.0f, kInnerHalf.x + moatR) : xb - 30.0f;
+        const vec2 a(xb + 34.0f, z), b(top, z);
         const float rise = std::abs(city(b) - city(a));
         localStair(a, b, 1.5f, std::max(3, int(rise / 3.2f)), 2.2f);
     }
@@ -595,8 +598,8 @@ void EdoCity::plan(const TerrainGenerator& gen, LandmarkSet& set) {
         channel(piece, kInnerMoatC - 2.0f, kInnerMoatC, m_lw - 3.0f);
     {
         WaterBody w;
-        w.min = W(-kInnerHalf - vec2(2.0f * kOuterMoatC + 4.0f));
-        w.max = W(kInnerHalf + vec2(2.0f * kOuterMoatC + 4.0f));
+        w.min = W(-kInnerHalf - vec2(2.0f * kOuterMoatC + 0.5f));  // hasta debajo del muro de fuera, no mas
+        w.max = W(kInnerHalf + vec2(2.0f * kOuterMoatC + 0.5f));
         w.level = m_lw;
         w.depth = 3.5f;
         w.tint = vec3(0.05f, 0.13f, 0.08f);
@@ -790,6 +793,7 @@ void EdoCity::build(Engine& e, const JapanMeshes& jm, const FloraMeshes& fm, Mes
     auto prop = [&](MeshId mesh, vec2 l, float yaw, vec2 half, vec3 bodyH, vec3 tint = vec3(1.0f), float scale = 1.0f,
                     float dist = 220.0f, float y = -1000.0f) {
         if (y < -999.0f && inWater(l, 0.5f)) return false;
+        if (y > -999.0f && H(l) < y - 1.5f) return false;  // en el aire, sobre un foso
         if (half.x > 0.0f) {
             if (!isFree(l, half, yaw)) return false;
             claim(l, half, yaw);
@@ -1012,7 +1016,8 @@ void EdoCity::build(Engine& e, const JapanMeshes& jm, const FloraMeshes& fm, Mes
         const Gate cg[2] = {{{1, 0}, 0.0f, 200.0f}, kHonGates[1]};
         wallRing({5.8f, 2.0f, 2.0f}, kHonmaru, kHonHalf + vec2(2.0f * kInnerMoatC), m_li - 5.8f, true, cg, 2, 9.0f, 0.0f, 0.0f);
     }
-    wallRing({3.8f, 0.4f, 1.0f}, {0, 0}, kInnerHalf + vec2(2.0f * kOuterMoatC), m_lp - 3.8f, true, kOuterGates, 4, 10.0f, 0.0f, 0.0f);
+    // remate ancho: llega hasta donde el terreno (un vertice cada 8 m) ya ha subido a la calle
+    wallRing({3.8f, 0.4f, 3.0f}, {0, 0}, kInnerHalf + vec2(2.0f * kOuterMoatC), m_lp - 3.8f, true, kOuterGates, 4, 10.0f, 0.0f, 0.0f);
     auto dobeiRing = [&](vec2 c, vec2 h, float y, const Gate* gates, int ng, float gap, float cornerSkip) {
         for (vec2 n : {vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1)}) {
             vec2 mid, along;

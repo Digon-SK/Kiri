@@ -95,6 +95,8 @@ public:
         vec2 dodgeLocal{0.0f};     // direccion de la esquiva (x derecha, y delante)
         bool jumpPrep = false;     // salto pedido: preparacion hasta el impulso
         float prepTime = 0.18f;    // lo que dura la preparacion (s)
+        bool swim = false;         // nadando
+        float waterDepth = 0.0f;   // agua en los pies (m)
         float vy = 0.0f;           // velocidad vertical (m/s)
         float accLean = 0.0f;      // inclinacion por aceleracion (rad, + adelante)
         float bank = 0.0f;         // inclinacion hacia dentro de la curva (rad)
