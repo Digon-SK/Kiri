@@ -1,6 +1,5 @@
 #include "MapScreen.h"
 #include "core/Log.h"
-#include <GLFW/glfw3.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -156,7 +155,7 @@ void MapScreen::close(Engine& e) {
 
 bool MapScreen::update(Engine& e, dvec3& travelTo) {
     const Input& in = e.input;
-    if (in.pressed(GLFW_KEY_M) || in.pressed(GLFW_KEY_ESCAPE)) {
+    if (in.pressed(Key::M) || in.pressed(Key::Escape)) {
         close(e);
         return false;
     }
@@ -166,8 +165,8 @@ bool MapScreen::update(Engine& e, dvec3& travelTo) {
 
     // zoom hacia el cursor (rueda) o hacia el centro (+/- y RePag/AvPag)
     float steps = in.scrollDelta();
-    if (in.pressed(GLFW_KEY_EQUAL) || in.pressed(GLFW_KEY_KP_ADD) || in.pressed(GLFW_KEY_PAGE_UP)) steps += 1.0f;
-    if (in.pressed(GLFW_KEY_MINUS) || in.pressed(GLFW_KEY_KP_SUBTRACT) || in.pressed(GLFW_KEY_PAGE_DOWN)) steps -= 1.0f;
+    if (in.pressed(Key::Equal) || in.pressed(Key::KpAdd) || in.pressed(Key::PageUp)) steps += 1.0f;
+    if (in.pressed(Key::Minus) || in.pressed(Key::KpSubtract) || in.pressed(Key::PageDown)) steps -= 1.0f;
     if (steps != 0.0f) {
         const vec2 anchor = (inside && in.scrollDelta() != 0.0f) ? mouse : v.pos + v.size * 0.5f;
         const vec2 uvBefore = toUv(v, anchor);
@@ -177,21 +176,21 @@ bool MapScreen::update(Engine& e, dvec3& travelTo) {
         clampCenter();
     }
     // desplazar: arrastrar con clic izquierdo o WASD / flechas
-    if (in.mousePressed(GLFW_MOUSE_BUTTON_LEFT)) m_dragPixels = 0.0f;
-    if (in.mouseDown(GLFW_MOUSE_BUTTON_LEFT)) {
+    if (in.mousePressed(MouseButton::Left)) m_dragPixels = 0.0f;
+    if (in.mouseDown(MouseButton::Left)) {
         m_center -= in.mouseDelta() / v.ppu;
         m_dragPixels += glm::length(in.mouseDelta());
     }
     vec2 pan(0.0f);
-    if (in.down(GLFW_KEY_W) || in.down(GLFW_KEY_UP)) pan.y -= 1.0f;
-    if (in.down(GLFW_KEY_S) || in.down(GLFW_KEY_DOWN)) pan.y += 1.0f;
-    if (in.down(GLFW_KEY_A) || in.down(GLFW_KEY_LEFT)) pan.x -= 1.0f;
-    if (in.down(GLFW_KEY_D) || in.down(GLFW_KEY_RIGHT)) pan.x += 1.0f;
+    if (in.down(Key::W) || in.down(Key::Up)) pan.y -= 1.0f;
+    if (in.down(Key::S) || in.down(Key::Down)) pan.y += 1.0f;
+    if (in.down(Key::A) || in.down(Key::Left)) pan.x -= 1.0f;
+    if (in.down(Key::D) || in.down(Key::Right)) pan.x += 1.0f;
     m_center += pan * (0.6f / 60.0f) / m_zoom;
     clampCenter();
 
     // viajar: clic derecho sobre el mapa
-    if (inside && in.mousePressed(GLFW_MOUSE_BUTTON_RIGHT)) {
+    if (inside && in.mousePressed(MouseButton::Right)) {
         const vec2 uv = toUv(v, mouse);
         if (uv.x >= 0.0f && uv.y >= 0.0f && uv.x <= 1.0f && uv.y <= 1.0f) {
             travelTo = dvec3(m_minX + double(uv.x) * m_size, 0.0, m_minZ + double(uv.y) * m_size);
