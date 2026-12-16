@@ -1,5 +1,4 @@
 #include "SamuraiGame.h"
-#include <GLFW/glfw3.h>
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -400,7 +399,7 @@ void SamuraiGame::gotoTourStop(Engine& e, int index) {
 void SamuraiGame::updateTour(Engine& e, float dt) {
     if (!e.worldMap) return;
     const Input& in = e.input;
-    if (in.pressed(GLFW_KEY_F10)) gotoTourStop(e, m_tourIndex + 1);
+    if (in.pressed(Key::F10)) gotoTourStop(e, m_tourIndex + 1);
     if (m_tourAuto) {
         m_tourTimer -= dt;
         if (m_tourTimer <= 0.0f) {
@@ -676,10 +675,10 @@ void SamuraiGame::updatePlayer(Engine& e, float dt) {
     const float yaw = m_cam.yaw;
     const vec2 f(-std::sin(yaw), -std::cos(yaw)), r(std::cos(yaw), -std::sin(yaw));
     vec2 input(0.0f);
-    if (in.down(GLFW_KEY_W)) input += f;
-    if (in.down(GLFW_KEY_S)) input -= f;
-    if (in.down(GLFW_KEY_D)) input += r;
-    if (in.down(GLFW_KEY_A)) input -= r;
+    if (in.down(Key::W)) input += f;
+    if (in.down(Key::S)) input -= f;
+    if (in.down(Key::D)) input += r;
+    if (in.down(Key::A)) input -= r;
     const float stick = std::min(1.0f, glm::length(input));
     if (stick > 0.0f) {
         input = glm::normalize(input);
@@ -687,9 +686,9 @@ void SamuraiGame::updatePlayer(Engine& e, float dt) {
     }
 
     // Trote por defecto, Alt camina, Espacio esprinta (gasta estamina)
-    const bool walk = in.down(GLFW_KEY_LEFT_ALT) || in.down(GLFW_KEY_RIGHT_ALT);
-    if (in.down(GLFW_KEY_SPACE) && stick > 0.0f && !walk && m_player.stamina > 2.0f) m_sprinting = true;
-    if (!in.down(GLFW_KEY_SPACE) || stick == 0.0f || m_player.stamina <= 0.5f) m_sprinting = false;
+    const bool walk = in.down(Key::LeftAlt) || in.down(Key::RightAlt);
+    if (in.down(Key::Space) && stick > 0.0f && !walk && m_player.stamina > 2.0f) m_sprinting = true;
+    if (!in.down(Key::Space) || stick == 0.0f || m_player.stamina <= 0.5f) m_sprinting = false;
     const float targetRatio = stick * (walk ? 1.0f : (m_sprinting ? 3.0f : 2.0f));
     // aceleracion limitada: en SA 0.07 por tick de 1/50 s (= 3.5 por segundo); frena algo mas rapido
     const float accel = 3.5f * dt;
@@ -699,10 +698,10 @@ void SamuraiGame::updatePlayer(Engine& e, float dt) {
     if (m_sprinting) m_player.spendStamina(14.0f * dt);
 
     // --- Fijar objetivo: boton derecho mantenido (como apuntar en SA)
-    const bool targetHeld = captured && e.input.mouseDown(GLFW_MOUSE_BUTTON_RIGHT);
+    const bool targetHeld = captured && e.input.mouseDown(MouseButton::Right);
     if (!m_demo) {
         if (!targetHeld) m_lock = nullptr;
-        else if (!m_lock && (in.mousePressed(GLFW_MOUSE_BUTTON_RIGHT) || m_lockRetarget)) m_lock = pickLockTarget(e);
+        else if (!m_lock && (in.mousePressed(MouseButton::Right) || m_lockRetarget)) m_lock = pickLockTarget(e);
     }
     m_lockRetarget = false;
     if (m_lock && (!m_lock->alive() || glm::length(vec3(m_lock->position(e.physics) - m_player.position(e.physics))) > 30.0f)) {
@@ -729,11 +728,11 @@ void SamuraiGame::updatePlayer(Engine& e, float dt) {
     }
 
     // --- Combate: clic izq. corte rapido, F corte pesado (buffer de entrada para encadenar)
-    if (captured && in.mousePressed(GLFW_MOUSE_BUTTON_LEFT)) {
+    if (captured && in.mousePressed(MouseButton::Left)) {
         m_pendingAttack = 0.25f;
         m_pendingKind = AttackKind::Light;
     }
-    if (in.pressed(GLFW_KEY_F)) {
+    if (in.pressed(Key::F)) {
         m_pendingAttack = 0.25f;
         m_pendingKind = AttackKind::Heavy;
     }
@@ -757,10 +756,10 @@ void SamuraiGame::updatePlayer(Engine& e, float dt) {
     }
 
     // Shift: con objetivo fijado es guardia (como el bloqueo de SA), sin objetivo es saltar
-    const bool shift = in.down(GLFW_KEY_LEFT_SHIFT) || in.down(GLFW_KEY_RIGHT_SHIFT);
+    const bool shift = in.down(Key::LeftShift) || in.down(Key::RightShift);
     m_player.setGuard(targetHeld && shift);
-    if (!targetHeld && in.pressed(GLFW_KEY_LEFT_SHIFT)) m_player.jump(e);
-    if (in.pressed(GLFW_KEY_C)) m_player.dodge(e, stick > 0.0f ? input : vec2(0.0f));
+    if (!targetHeld && in.pressed(Key::LeftShift)) m_player.jump(e);
+    if (in.pressed(Key::C)) m_player.dodge(e, stick > 0.0f ? input : vec2(0.0f));
 }
 
 void SamuraiGame::updateFreeCamera(Engine& e, float dt) {
@@ -772,14 +771,14 @@ void SamuraiGame::updateFreeCamera(Engine& e, float dt) {
         cam.pitch = glm::clamp(cam.pitch - md.y, -1.5f, 1.5f);
     }
     vec3 wish(0.0f);
-    if (in.down(GLFW_KEY_W)) wish += cam.forward();
-    if (in.down(GLFW_KEY_S)) wish -= cam.forward();
-    if (in.down(GLFW_KEY_D)) wish += cam.right();
-    if (in.down(GLFW_KEY_A)) wish -= cam.right();
-    if (in.down(GLFW_KEY_E)) wish.y += 1.0f;
-    if (in.down(GLFW_KEY_Q)) wish.y -= 1.0f;
+    if (in.down(Key::W)) wish += cam.forward();
+    if (in.down(Key::S)) wish -= cam.forward();
+    if (in.down(Key::D)) wish += cam.right();
+    if (in.down(Key::A)) wish -= cam.right();
+    if (in.down(Key::E)) wish.y += 1.0f;
+    if (in.down(Key::Q)) wish.y -= 1.0f;
     m_freeSpeed = glm::clamp(m_freeSpeed + in.scrollDelta(), -10.0f, 10.0f);
-    float speed = (in.down(GLFW_KEY_LEFT_SHIFT) ? 300.0f : 30.0f) * std::pow(1.25f, m_freeSpeed);
+    float speed = (in.down(Key::LeftShift) ? 300.0f : 30.0f) * std::pow(1.25f, m_freeSpeed);
     if (glm::length(wish) > 0.0f) cam.position += dvec3(glm::normalize(wish) * speed * dt);
     float ground = e.terrain->height(cam.position.x, cam.position.z);
     if (cam.position.y < ground + 1.0) cam.position.y = ground + 1.0;
@@ -818,17 +817,17 @@ void SamuraiGame::inputScript(Engine& e, float dt) {
     const float t = m_time;
     auto during = [&](float a, float b) { return t >= a && t < b; };
     auto at = [&](float a) { return t >= a && t - dt < a; };
-    in.injectKey(GLFW_KEY_W, during(3.0f, 9.0f) || during(11.0f, 14.0f));
-    in.injectKey(GLFW_KEY_SPACE, during(5.5f, 7.0f));
-    in.injectKey(GLFW_KEY_A, during(9.0f, 11.0f));
+    in.injectKey(Key::W, during(3.0f, 9.0f) || during(11.0f, 14.0f));
+    in.injectKey(Key::Space, during(5.5f, 7.0f));
+    in.injectKey(Key::A, during(9.0f, 11.0f));
     if (during(7.0f, 8.0f)) in.injectMouseDelta(vec2(600.0f * dt, 0.0f));  // ~0.6 m/s de raton a la derecha
-    in.injectKey(GLFW_KEY_V, at(11.0f));
-    in.injectKey(GLFW_KEY_G, at(14.0f));
-    in.injectMouseButton(GLFW_MOUSE_BUTTON_RIGHT, during(14.5f, 19.0f));
-    in.injectMouseButton(GLFW_MOUSE_BUTTON_LEFT, during(15.0f, 15.05f) || during(15.6f, 15.65f) || during(18.0f, 18.05f));
-    in.injectKey(GLFW_KEY_LEFT_SHIFT, during(16.5f, 17.5f));
-    in.injectKey(GLFW_KEY_K, at(20.0f));
-    in.injectKey(GLFW_KEY_C, at(19.2f));
+    in.injectKey(Key::V, at(11.0f));
+    in.injectKey(Key::G, at(14.0f));
+    in.injectMouseButton(MouseButton::Right, during(14.5f, 19.0f));
+    in.injectMouseButton(MouseButton::Left, during(15.0f, 15.05f) || during(15.6f, 15.65f) || during(18.0f, 18.05f));
+    in.injectKey(Key::LeftShift, during(16.5f, 17.5f));
+    in.injectKey(Key::K, at(20.0f));
+    in.injectKey(Key::C, at(19.2f));
     if (int(t * 2.0f) != int((t - dt) * 2.0f)) {
         for (Enemy& en : m_enemies)
             if (glm::length(vec3(en.body->feet() - m_player.feet())) < 25.0f) {
@@ -850,7 +849,7 @@ void SamuraiGame::mapDemo(Engine& e, float dt) {
     Input& in = e.input;
     const float t = m_time;
     auto at = [&](float a) { return t >= a && t - dt < a; };
-    in.injectKey(GLFW_KEY_M, at(4.0f) || at(9.0f) || at(14.0f) || at(30.0f));
+    in.injectKey(Key::M, at(4.0f) || at(9.0f) || at(14.0f) || at(30.0f));
     if (at(15.0f)) in.injectScroll(5.0f);  // zoom x3.7 hacia el cursor (o el centro)
     if (at(9.5f) && e.worldMap) {          // viaje "como clic derecho" al Fuji
         HZ_INFO("[mapa-demo] viaje al Fuji");
@@ -873,7 +872,7 @@ void SamuraiGame::onUpdate(Engine& e, float dt) {
         for (Message& m : m_messages) m.time += dt;
         return;
     }
-    if (in.pressed(GLFW_KEY_M)) {
+    if (in.pressed(Key::M)) {
         openMap(e);
         if (m_map.isOpen()) {
             e.physics.paused = true;
@@ -881,23 +880,23 @@ void SamuraiGame::onUpdate(Engine& e, float dt) {
         }
     }
     updateTravel(e);
-    if (in.pressed(GLFW_KEY_ESCAPE)) {
+    if (in.pressed(Key::Escape)) {
         if (e.window.cursorCaptured()) e.window.setCursorCaptured(false);
         else e.quit();
     }
-    if (in.pressed(GLFW_KEY_TAB)) e.window.setCursorCaptured(!e.window.cursorCaptured());
-    if (in.pressed(GLFW_KEY_H)) {
+    if (in.pressed(Key::Tab)) e.window.setCursorCaptured(!e.window.cursorCaptured());
+    if (in.pressed(Key::H)) {
         m_showHelp = !m_showHelp;
         m_helpTimer = 1e9f;
     }
     m_helpTimer -= dt;
     if (m_helpTimer <= 0.0f) m_showHelp = false;
-    if (in.pressed(GLFW_KEY_V) && !m_freeCam) {
+    if (in.pressed(Key::V) && !m_freeCam) {
         m_cam.cycleZoom();
         static const char* zooms[] = {"cerca", "media", "lejos"};
         message(std::string("Cámara: ") + zooms[m_cam.zoom()], vec4(0.8f, 0.9f, 1.0f, 1.0f), 1.2f);
     }
-    if (in.pressed(GLFW_KEY_HOME)) {
+    if (in.pressed(Key::Home)) {
         if (m_explore && m_freeCam) {
             // exploracion: bajar a pie justo debajo de la camara
             m_freeCam = false;
@@ -972,7 +971,7 @@ void SamuraiGame::onUpdate(Engine& e, float dt) {
         cf.sprinting = m_sprinting;
         cf.lockTarget = (m_lock && !m_demo) ? &lockPos : nullptr;
         cf.mouseLook = e.window.cursorCaptured();
-        cf.lookBehind = cf.mouseLook && in.mouseDown(GLFW_MOUSE_BUTTON_MIDDLE) && !m_lock;
+        cf.lookBehind = cf.mouseLook && in.mouseDown(MouseButton::Middle) && !m_lock;
         m_cam.update(e, cf, dt);
     }
     // Pruebas del personaje: "angulo,distancia,altura[,ratio[,accion]]" -> camara que orbita al jugador
@@ -1228,86 +1227,86 @@ void SamuraiGame::devKeys(Engine& e) {
     Input& in = e.input;
     RenderSettings& s = e.settings;
     auto info = [&](const std::string& t) { message(t, vec4(0.8f, 0.9f, 1.0f, 1.0f), 1.5f); };
-    if (in.pressed(GLFW_KEY_F1)) {
+    if (in.pressed(Key::F1)) {
         s.applyStyle(VisualStyle((int(s.style) + 1) % int(VisualStyle::Count)));
         e.renderer.applySettings();
         info(std::string("Estilo: ") + toString(s.style));
     }
-    if (in.pressed(GLFW_KEY_F2)) {
+    if (in.pressed(Key::F2)) {
         s.lighting = LightingMode((int(s.lighting) + 1) % int(LightingMode::Count));
         info(std::string("Iluminación: ") + toString(s.lighting));
     }
-    if (in.pressed(GLFW_KEY_F3)) {
+    if (in.pressed(Key::F3)) {
         s.post.bloom = BloomMode((int(s.post.bloom) + 1) % int(BloomMode::Count));
         info(toString(s.post.bloom));
     }
-    if (in.pressed(GLFW_KEY_F4)) {
+    if (in.pressed(Key::F4)) {
         s.post.tonemapper = Tonemapper((int(s.post.tonemapper) + 1) % int(Tonemapper::Count));
         info(std::string("Tonemapper: ") + toString(s.post.tonemapper));
     }
-    if (in.pressed(GLFW_KEY_F5)) cycleColorPreset(s.post);
-    if (in.pressed(GLFW_KEY_Y)) {
+    if (in.pressed(Key::F5)) cycleColorPreset(s.post);
+    if (in.pressed(Key::Y)) {
         s.post.trails = !s.post.trails;
         info(s.post.trails ? "Trails: sí" : "Trails: no");
     }
-    if (in.pressed(GLFW_KEY_F6)) {
+    if (in.pressed(Key::F6)) {
         s.post.outlines = !s.post.outlines;
         info(s.post.outlines ? "Contornos: sí" : "Contornos: no");
     }
-    if (in.pressed(GLFW_KEY_F7)) {
+    if (in.pressed(Key::F7)) {
         s.psxVertexSnap = !s.psxVertexSnap;
         info(s.psxVertexSnap ? "Vértices temblorosos (PSX): sí" : "Vértices temblorosos (PSX): no");
     }
-    if (in.pressed(GLFW_KEY_F8)) {
+    if (in.pressed(Key::F8)) {
         s.post.depthOfField = !s.post.depthOfField;
         info(s.post.depthOfField ? "Profundidad de campo: sí" : "Profundidad de campo: no");
     }
-    if (in.pressed(GLFW_KEY_F9)) {
+    if (in.pressed(Key::F9)) {
         VisualStyle st = s.style;
         s.applyPreset(QualityPreset((int(s.preset) + 1) % 5));
         s.applyStyle(st);
         e.renderer.applySettings();
         info(std::string("Calidad: ") + toString(s.preset));
     }
-    if (in.pressed(GLFW_KEY_F10)) s.wireframe = !s.wireframe;
-    if (in.pressed(GLFW_KEY_F11)) e.window.toggleFullscreen();
-    if (in.pressed(GLFW_KEY_F12)) {
+    if (in.pressed(Key::F10)) s.wireframe = !s.wireframe;
+    if (in.pressed(Key::F11)) e.window.toggleFullscreen();
+    if (in.pressed(Key::F12)) {
         s.vsync = !s.vsync;
         e.renderer.applySettings();
         info(s.vsync ? "VSync: sí" : "VSync: no");
     }
-    if (in.pressed(GLFW_KEY_EQUAL) || in.pressed(GLFW_KEY_KP_ADD)) {
+    if (in.pressed(Key::Equal) || in.pressed(Key::KpAdd)) {
         s.post.gamma = std::min(s.post.gamma + 0.1f, 3.5f);
         info(fmt("Gamma: %.1f", s.post.gamma));
     }
-    if (in.pressed(GLFW_KEY_MINUS) || in.pressed(GLFW_KEY_KP_SUBTRACT)) {
+    if (in.pressed(Key::Minus) || in.pressed(Key::KpSubtract)) {
         s.post.gamma = std::max(s.post.gamma - 0.1f, 1.0f);
         info(fmt("Gamma: %.1f", s.post.gamma));
     }
     for (int k = 0; k < 4; ++k)
-        if (in.pressed(GLFW_KEY_1 + k)) {
+        if (in.pressed(Key::Num1 + k)) {
             s.renderScale = 0.5f + 0.25f * float(k);
             s.fixedInternalHeight = 0;
             e.renderer.applySettings();
             info(fmt("Escala de render: %.0f%%", s.renderScale * 100.0f));
         }
-    if (in.pressed(GLFW_KEY_N)) {
+    if (in.pressed(Key::N)) {
         static const int caps[] = {0, 60, 144, 240};
         m_fpsCapIndex = (m_fpsCapIndex + 1) % 4;
         s.maxFps = caps[m_fpsCapIndex];
         info(s.maxFps ? fmt("Límite de FPS: %d", s.maxFps) : std::string("Límite de FPS: no"));
     }
     DayNightCycle& dn = e.dayNight;
-    if (in.pressed(GLFW_KEY_LEFT_BRACKET)) dn.timeOfDay = std::fmod(dn.timeOfDay + 23.0f, 24.0f);
-    if (in.pressed(GLFW_KEY_RIGHT_BRACKET)) dn.timeOfDay = std::fmod(dn.timeOfDay + 1.0f, 24.0f);
-    if (in.pressed(GLFW_KEY_T)) {
+    if (in.pressed(Key::LeftBracket)) dn.timeOfDay = std::fmod(dn.timeOfDay + 23.0f, 24.0f);
+    if (in.pressed(Key::RightBracket)) dn.timeOfDay = std::fmod(dn.timeOfDay + 1.0f, 24.0f);
+    if (in.pressed(Key::T)) {
         static const float scales[] = {0.0f, 60.0f, 600.0f, 3000.0f};
         m_timeScaleIndex = (m_timeScaleIndex + 1) % 4;
         dn.timeScale = scales[m_timeScaleIndex];
         dn.paused = dn.timeScale == 0.0f;
         info(fmt("Velocidad del tiempo: x%.0f", dn.timeScale));
     }
-    if (in.pressed(GLFW_KEY_P)) {
+    if (in.pressed(Key::P)) {
         m_userPause = !m_userPause;
         info(m_userPause ? "Física en pausa" : "Física activa");
     }
@@ -1315,14 +1314,14 @@ void SamuraiGame::devKeys(Engine& e) {
     // Sandbox
     const dvec3 pp = m_player.position(e.physics);
     const vec3 fwd = e.camera.forward();
-    if (in.pressed(GLFW_KEY_G)) {
+    if (in.pressed(Key::G)) {
         dvec3 p = pp + dvec3(vec3(fwd.x, 0, fwd.z) * 6.0f);
         spawnRonin(e, p, -1, u32(m_time * 1000.0f) + 7u, true);
         m_areaCleared = false;
         info("Aparece un ronin");
     }
-    if (in.pressed(GLFW_KEY_B)) spawnCrate(e, e.camera.position + dvec3(fwd * 2.5f), fwd * 18.0f);
-    if (in.pressed(GLFW_KEY_K)) {
+    if (in.pressed(Key::B)) spawnCrate(e, e.camera.position + dvec3(fwd * 2.5f), fwd * 18.0f);
+    if (in.pressed(Key::K)) {
         // Derribo: los ronin cercanos caen como ragdoll y se levantan con animacion
         int n = 0;
         for (Enemy& en : m_enemies)

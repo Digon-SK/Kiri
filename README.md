@@ -9,7 +9,7 @@ de las texturas tienen sus créditos en [assets/source_photos/CREDITS.md](assets
 
 Requisitos: Windows, Visual Studio 2022 (o Build Tools) con "Desktop development with C++"
 (incluye CMake y Ninja). **No hace falta el Vulkan SDK**: CMake descarga Vulkan-Headers, volk,
-VMA, GLFW, glm, Box3D y glslang (para compilar los shaders) la primera vez.
+VMA, SDL3, glm, Box3D y glslang (para compilar los shaders) la primera vez.
 
 El motor es un submódulo **privado**: hace falta acceso a su repositorio.
 
