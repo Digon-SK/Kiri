@@ -1,0 +1,19 @@
+# Compilacion
+/build*/
+compile_commands.json
+.vs/
+.vscode/
+__pycache__/
+*.pyc
+
+# Privado: solo en la copia local del autor, nunca se publica
+/privado/
+/game/IcoPlaceholder.h
+/game/IcoPlaceholder.cpp
+/tools/privado_*
+
+# Referencias de arte de terceros (no son nuestras)
+/docs/referencias_arte/
+
+# Capturas sueltas en la raiz
+/*.png

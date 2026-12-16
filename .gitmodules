@@ -1,0 +1,3 @@
+[submodule "angelical"]
+	path = angelical
+	url = https://github.com/Digon-SK/Angelical-Engine.git
