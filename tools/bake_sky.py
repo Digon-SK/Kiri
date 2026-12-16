@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Hornea las nubes del cielo: assets/textures/clouds.hzsky a partir de una foto panoramica del cielo
+Hornea las nubes del cielo: assets/textures/clouds.ktx2 a partir de una foto panoramica del cielo
 (assets/source_photos/sky_day.jpg: hemisferio superior equirectangular de DaySkyHDRI057B de
 ambientCG, CC0, version TONEMAPPED).
 
@@ -15,17 +15,18 @@ un degradado pintado en el shader; las nubes son objetos aparte (sprites en una 
 deriva con el viento). Este script recorta las 8 nubes mas grandes y limpias de la foto y las pone
 en un atlas de 2 x 4 celdas de 256 x 128. Canales: r = densidad (alfa, blanda), g = luz (0 panza
 azulada, 1 blanco), b = 0, a = 1. Cada celda tiene el borde transparente (sin sangrado en los mips).
-Formato: "HZSKY001", u32 ancho, u32 alto, u32 mips; despues los mips RGBA8 (lineales) seguidos.
+Formato: KTX2 RGBA8 lineal (R8G8B8A8_UNORM) con mips hasta 8 texeles (tools/ktx2.py).
 
-Uso:  python tools/bake_sky.py   (escribe assets/textures/clouds.hzsky y docs/cielo_preview.png)
+Uso:  python tools/bake_sky.py   (escribe assets/textures/clouds.ktx2 y docs/cielo_preview.png)
 """
-import os, struct
+import os
+import ktx2  # contenedor KTX2 (tools/ktx2.py)
 import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'assets', 'source_photos', 'sky_day.jpg')
-OUT = os.path.join(ROOT, 'assets', 'textures', 'clouds.hzsky')
+OUT = os.path.join(ROOT, 'assets', 'textures', 'clouds.ktx2')
 PREVIEW = os.path.join(ROOT, 'docs', 'cielo_preview.png')
 CELLS, COLS = 8, 2              # atlas de 2 x 4 celdas de 256 x 128
 CW, CH = 256, 128
@@ -165,11 +166,7 @@ def main():
         w, h = w // 2, h // 2
         mips.append([c.resize((w, h), Image.BOX) for c in mips[-1]])
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, 'wb') as f:
-        f.write(b'HZSKY001')
-        f.write(struct.pack('<3I', AW, AH, len(mips)))
-        for m in mips:
-            f.write(np.asarray(Image.merge('RGBA', m), np.uint8).tobytes())
+    ktx2.write(OUT, ktx2.R8G8B8A8_UNORM, AW, AH, [[np.asarray(Image.merge('RGBA', m), np.uint8).tobytes()] for m in mips], array=False)
 
     pv = Image.new('RGB', (AW * 2, AH), (40, 80, 200))
     pv.paste(chans[0].convert('RGB'), (0, 0))

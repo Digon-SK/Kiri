@@ -613,8 +613,8 @@ Cada especie tiene tres variantes, que se reparten su densidad:
 
 **Texturas del follaje:** `SUGICARD`, `HINOKICARD` y `CANOPY` son recetas de `bake_textures.py`; las agujas son las del mod.
 - Las cinco van en el array principal a 64 px.
-- También van en `assets/textures/cards_hi.hztex` a 256 px: las recetas se redibujan a esa resolución y las agujas se leen del PNG del mod.
-- El renderer enlaza `cards_hi.hztex` aparte (binding 11, `render.card_textures`) y `cardSample()` lo usa para esas últimas capas.
+- También van en `assets/textures/cards_hi.ktx2` a 256 px: las recetas se redibujan a esa resolución y las agujas se leen del PNG del mod.
+- El renderer enlaza `cards_hi.ktx2` aparte (binding 11, `render.card_textures`) y `cardSample()` lo usa para esas últimas capas.
 
 La palmera se construye aparte:
 - Tronco curvo con anillos.

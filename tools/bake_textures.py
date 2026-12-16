@@ -2,7 +2,7 @@
 """
 Texturas de superficie de Kiri (estilo sexta generacion: PS2 / principios de PS3).
 
-Genera assets/textures/surfaces.hztex: un array de texturas 256x256 repetibles (tileables) con
+Genera assets/textures/surfaces.ktx2: un array de texturas 256x256 repetibles (tileables) con
 cadena de mipmaps. Aspecto "fotografico" de la epoca: mucho detalle de alta frecuencia (briznas,
 guijarros, grietas, estratos) y paletas apagadas. Encima, un pase de desgaste al estilo de ICO:
 contraste alto dentro de la textura, manchas irregulares, mugre en juntas, aristas gastadas,
@@ -13,10 +13,11 @@ de flores (el motor las tine con el color del mapa).
 
 Uso:  python tools/bake_textures.py
 """
-import os, struct, math, sys
+import os, math, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import bcn  # compresion BC3/DXT5 (tools/bcn.py)
+import ktx2  # contenedor KTX2 (tools/ktx2.py)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S = 128   # resolucion de diseno: las recetas dibujan a este tamano
@@ -56,7 +57,7 @@ NEW_LAYERS = ['ROCKFLOW', 'CLIFFBAND', 'CRACKED', 'MEADOW',
               # suelos propios de cada bioma (el Japon de los mitos)
               'SNOWPATCH', 'BAMBOOLEAF', 'MAPLELEAF', 'PETALGRASS', 'VOLCANICASH',
               # follaje de los arboles de bosque (game/ForestTree.h) y techo de hojas de los bosques
-              # densos. Desde aqui hasta el final, capas que tambien van a cards_hi.hztex
+              # densos. Desde aqui hasta el final, capas que tambien van a cards_hi.ktx2
               'SUGICARD', 'HINOKICARD', 'CANOPY']
 # Texturas de los pinos del mod "Beautiful Nature" del usuario (tools/import_bn.py las deja en
 # assets/textures/bn): una capa de tarjeta por PNG, BN_<NOMBRE>, en orden alfabetico.
@@ -1446,7 +1447,7 @@ def main():
     # que los rasgos sigan leyendose) y se comprimen en BC3/DXT5: 1 byte por texel en vez de 4
     O = OUT
     mips = int(math.log2(O)) + 1
-    out = os.path.join(ROOT, 'assets', 'textures', 'surfaces.hztex')
+    out = os.path.join(ROOT, 'assets', 'textures', 'surfaces.ktx2')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     chains = []
     for i, L in enumerate(layers):
@@ -1464,12 +1465,7 @@ def main():
         if LAYERS[i] in CARDS: chain = coverage_mips(chain)
         chains.append(chain)
     blobs = [[bcn.encode_bc3(c[m]) for c in chains] for m in range(mips)]
-    with open(out, 'wb') as f:
-        f.write(b'HZTEX002')
-        f.write(struct.pack('<IIII', O, len(layers), mips, 3))  # 3 = BC3 (DXT5) sRGB
-        for m in range(mips):              # por mip, todas las capas seguidas
-            for b in blobs[m]:
-                f.write(b)
+    ktx2.write(out, ktx2.BC3_SRGB, O, O, blobs)  # array de texturas BC3 (DXT5) sRGB
     print('escrito %s (%.2f MB, %d capas de %d px BC3, %d mips)' % (out, os.path.getsize(out) / 1e6, len(layers), O, mips))
     # hoja de contacto para revisar (lo que vera el juego: comprimido y descomprimido)
     layers = [bcn.decode_bc3(blobs[0][i], O, O) for i in range(len(layers))]
@@ -1487,14 +1483,14 @@ def main():
     sheet.save(os.path.join(ROOT, 'docs', 'texturas_preview.png'))
     bake_cards_hi()
 
-HI = 256  # resolucion de las tarjetas importadas en cards_hi.hztex
+HI = 256  # resolucion de las tarjetas importadas en cards_hi.ktx2
 
 def bake_cards_hi():
-    """assets/textures/cards_hi.hztex: las ultimas capas del array principal (follaje de los arboles
+    """assets/textures/cards_hi.ktx2: las ultimas capas del array principal (follaje de los arboles
     de bosque, techo de hojas y tarjetas del mod) a HI px. Las recetas se redibujan a HI px; las
     del mod se leen del PNG original. Misma paleta CLUT, borde gradual y cobertura."""
     global S, W4, K
-    out = os.path.join(ROOT, 'assets', 'textures', 'cards_hi.hztex')
+    out = os.path.join(ROOT, 'assets', 'textures', 'cards_hi.ktx2')
     first = LAYERS.index('SUGICARD')
     names = LAYERS[first:]
     mips = int(math.log2(HI)) + 1
@@ -1526,12 +1522,7 @@ def bake_cards_hi():
         chain = [np.asarray(top.resize((max(1, HI >> m),) * 2, Image.BOX) if m else top) for m in range(mips)]
         chains.append(coverage_mips(chain))
     blobs = [[bcn.encode_bc3(c[m]) for c in chains] for m in range(mips)]
-    with open(out, 'wb') as f:
-        f.write(b'HZTEX002')
-        f.write(struct.pack('<IIII', HI, len(chains), mips, 3))
-        for m in range(mips):
-            for b in blobs[m]:
-                f.write(b)
+    ktx2.write(out, ktx2.BC3_SRGB, HI, HI, blobs)
     print('escrito %s (%.2f MB, %d tarjetas de %d px BC3: %s)' % (out, os.path.getsize(out) / 1e6, len(chains), HI, ', '.join(names)))
     sheet = Image.new('RGB', (HI * len(chains), HI), (90, 110, 150))
     for i, c in enumerate(chains):

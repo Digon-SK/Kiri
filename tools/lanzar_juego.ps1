@@ -40,7 +40,7 @@ $bin = $exe.DirectoryName
 
 # --- 2. Recursos: assets/ -> bin/assets/ (solo los archivos mas nuevos)
 $src = Join-Path $root 'assets'
-foreach ($f in Get-ChildItem $src -Recurse -File -Include *.hztex, *.hzmap, *.bin, *.dat) {
+foreach ($f in Get-ChildItem $src -Recurse -File -Include *.ktx2, *.hzmap, *.bin, *.dat) {
     $rel = $f.FullName.Substring($src.Length + 1)
     $dst = Join-Path $bin "assets\$rel"
     if (-not (Test-Path $dst) -or (Get-Item $dst).LastWriteTime -lt $f.LastWriteTime) {
