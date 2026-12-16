@@ -15,15 +15,16 @@ Telas (torso, kimono, mangas, obi, interior): gris medio = neutro, la tela se ti
 vertice. Cara, pelo, piel, madera y tira: color propio.
 
 Escribe assets/textures/characters/atlas.png y anade (o sustituye) la capa CHARACTER al final de
-assets/textures/surfaces.hztex y cards_hi.hztex sin rehornear el resto (bake_textures.py tambien la
+assets/textures/surfaces.ktx2 y cards_hi.ktx2 sin rehornear el resto (bake_textures.py tambien la
 incluye cuando se rehornea todo).
 
 Uso:  python tools/bake_character.py
 """
-import os, struct, math
+import os, math
 import numpy as np
 from PIL import Image, ImageFilter
 import bcn
+import ktx2  # contenedor KTX2 (tools/ktx2.py)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 N = 256
@@ -219,26 +220,10 @@ Image.fromarray(rgb8, 'RGB').save(out_png)
 print('escrito', out_png)
 
 
-def bc3_size(sz):
-    b = max(1, (sz + 3) // 4)
-    return b * b * 16
-
-
 def patch(path, size, index_in_file):
-    with open(path, 'rb') as f:
-        data = f.read()
-    assert data[:8] == b'HZTEX002', path
-    O, n, mips, fmt = struct.unpack('<IIII', data[8:24])
-    assert fmt == 3 and O == size or True
-    pos = 24
-    blobs = []
-    for m in range(mips):
-        sz = max(1, O >> m)
-        row = []
-        for i in range(n):
-            row.append(data[pos:pos + bc3_size(sz)])
-            pos += bc3_size(sz)
-        blobs.append(row)
+    fmt, O, _, blobs, _ = ktx2.read(path)
+    assert fmt == ktx2.BC3_SRGB, path
+    n, mips = len(blobs[0]), len(blobs)
     im = Image.fromarray(np.concatenate([rgb8, np.full((N, N, 1), 255, np.uint8)], -1), 'RGBA')
     if O != N:
         im = im.resize((O, O), Image.LANCZOS)
@@ -252,22 +237,17 @@ def patch(path, size, index_in_file):
         what = 'sustituida'
     else:
         raise SystemExit('%s: %d capas, se esperaban %d o %d' % (path, n, index_in_file, index_in_file + 1))
-    with open(path, 'wb') as f:
-        f.write(b'HZTEX002')
-        f.write(struct.pack('<IIII', O, n, mips, fmt))
-        for m in range(mips):
-            for b in blobs[m]:
-                f.write(b)
+    ktx2.write(path, fmt, O, O, blobs)
     print('%s: capa %s (%d capas de %d px)' % (path, what, n, O))
 
 
 tex = os.path.join(ROOT, 'assets', 'textures')
-patch(os.path.join(tex, 'surfaces.hztex'), 64, LAYER_INDEX)
-patch(os.path.join(tex, 'cards_hi.hztex'), 256, LAYER_INDEX - HI_FIRST)
+patch(os.path.join(tex, 'surfaces.ktx2'), 64, LAYER_INDEX)
+patch(os.path.join(tex, 'cards_hi.ktx2'), 256, LAYER_INDEX - HI_FIRST)
 # copia junto al ejecutable de pruebas (build se actualiza al reconfigurar cmake)
 for b in ('build_post',):
     d = os.path.join(ROOT, b, 'bin', 'assets', 'textures')
     if os.path.isdir(d):
-        for fn in ('surfaces.hztex', 'cards_hi.hztex'):
+        for fn in ('surfaces.ktx2', 'cards_hi.ktx2'):
             with open(os.path.join(tex, fn), 'rb') as f, open(os.path.join(d, fn), 'wb') as g:
                 g.write(f.read())

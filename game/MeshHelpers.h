@@ -5,7 +5,7 @@
 namespace game {
 using namespace hz;
 
-// Capas de assets/textures/surfaces.hztex (mismo orden que tools/bake_textures.py)
+// Capas de assets/textures/surfaces.ktx2 (mismo orden que tools/bake_textures.py)
 namespace Tex {
 constexpr int Grass = 0, DryGrass = 1, Dirt = 2, Sand = 3, Rock = 4, Strata = 5, Limestone = 6, Snow = 7, Basalt = 8,
               Forest = 9, Moss = 10, Mud = 11, Coral = 12, Bark = 13, Leaves = 14, Needles = 15, Brick = 16, Flowers = 17,
@@ -17,7 +17,7 @@ constexpr int Grass = 0, DryGrass = 1, Dirt = 2, Sand = 3, Rock = 4, Strata = 5,
               Kawara = 32, Plaster = 33, Namako = 34, Ishigaki = 35, Boards = 36, Lattice = 37, Shoji = 38, Street = 39,
               // follaje de los arboles de bosque (game/ForestTree.h), techo de hojas y agujas del mod
               // "Beautiful Nature" (BN_*: orden alfabetico de assets/textures/bn). Van tambien en
-              // cards_hi.hztex a 256 px.
+              // cards_hi.ktx2 a 256 px.
               SugiCard = 61, HinokiCard = 62, Canopy = 63, BnNeedles = 64, BnRwNeedles = 65,
               // atlas pintado de los personajes (tools/bake_character.py, UV de game/CharacterModel.cpp)
               Character = 66;
