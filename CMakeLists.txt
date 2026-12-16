@@ -7,7 +7,7 @@ project(Kiri VERSION 0.1.0 LANGUAGES C CXX)
 #  Kiri - juego de accion y aventura en mundo abierto (Japon, 1868) sobre Angelical Engine.
 #  El motor es el submodulo angelical/ (repositorio privado).
 # ---------------------------------------------------------------------------
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
