@@ -91,8 +91,8 @@ recuperación, más guardia, tambaleo, esquiva y muerte).
 | V · Rueda | Zoom de cámara (cerca/media/lejos) · ajuste fino |
 | Tab · H · Esc | Liberar ratón · ayuda · salir |
 | G / B / K | Sandbox: ronin · lanzar caja · ronin sin fuerza |
-| F1 / F2 / F3 | Estilo (gráfico / moderno / PS2 estilizado / PS2 clásico) · iluminación · bloom |
-| F5 / F6 / F7 / F8 | Color YCbCr · contornos · vértices PSX · profundidad de campo |
+| F1 / F3 | Mostrar u ocultar la interfaz · bloom |
+| F5 / F8 | Color YCbCr · profundidad de campo |
 | F9 / F10 / F11 / F12 | Calidad · wireframe · pantalla completa · vsync |
 | [ / ] · T · P | Hora −1/+1 · velocidad del tiempo · pausar física |
 | 1–4 · N · + / − | Escala de render · límite de FPS · gamma |

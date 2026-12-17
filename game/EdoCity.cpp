@@ -810,9 +810,16 @@ void EdoCity::build(Engine& e, const JapanMeshes& jm, const FloraMeshes& fm, Mes
         if (bodyH.x > 0.0f) collide(W(l), yaw, yy, {0, bodyH.y, 0}, bodyH);
         return true;
     };
+    // world.vegetation = 0: sin arboles. Se gastan los mismos numeros aleatorios para que el resto de la
+    // ciudad quede exactamente igual, y el sitio del arbol sigue reservado (queda un hueco).
+    const bool vegetation = e.config.getBool("world.vegetation", true);
     auto tree = [&](vec2 l, int kind, float scale) {
         if (inWater(l, 3.0f) || !isFree(l, vec2(1.0f), 0.0f)) return;
         claim(l, vec2(1.2f), 0.0f);
+        if (!vegetation) {
+            for (int k = 0; k < 3; ++k) (void)rnd();
+            return;
+        }
         const MeshId m0 = kind == 0 ? jm.pine : kind == 1 ? jm.sakura : jm.maple;
         const MeshId m1 = kind == 0 ? jm.pineLod : kind == 1 ? jm.sakuraLod : jm.mapleLod;
         const float y = H(l) - 0.2f;
@@ -823,6 +830,10 @@ void EdoCity::build(Engine& e, const JapanMeshes& jm, const FloraMeshes& fm, Mes
     auto willow = [&](vec2 l) {
         if (inWater(l, 1.0f) || !isFree(l, vec2(1.0f), 0.0f)) return;
         claim(l, vec2(1.2f), 0.0f);
+        if (!vegetation) {
+            for (int k = 0; k < 3; ++k) (void)rnd();
+            return;
+        }
         add(M.willow, M.willow, W(l), rnd() * 6.28f, H(l) - 0.1f, 0.9f + 0.3f * rnd(), vec3(0.85f + 0.15f * rnd()), -700.0f);
         collide(W(l), 0.0f, H(l), {0, 2.0f, 0}, {0.3f, 2.0f, 0.3f});
     };
@@ -1311,7 +1322,8 @@ void EdoCity::build(Engine& e, const JapanMeshes& jm, const FloraMeshes& fm, Mes
             const vec2 p = at({-half.x + 4.0f + rnd() * (Wd - 8.0f), D * 0.5f - 9.0f - rnd() * 6.0f});
             const MeshId m0 = rnd() < 0.55f ? jm.pine : rnd() < 0.5f ? jm.maple : jm.sakura;
             const MeshId m1 = m0 == jm.pine ? jm.pineLod : m0 == jm.maple ? jm.mapleLod : jm.sakuraLod;
-            m_items.push_back({m0, m1, W(p), rnd() * 6.28f, 0.75f + 0.3f * rnd(), H(p) - 0.2f, packColorRGBA8(vec4(vec3(1.0f), 0.85f)), 170.0f, true});
+            const float yaw = rnd() * 6.28f, sc = 0.75f + 0.3f * rnd();
+            if (vegetation) m_items.push_back({m0, m1, W(p), yaw, sc, H(p) - 0.2f, packColorRGBA8(vec4(vec3(1.0f), 0.85f)), 170.0f, true});
         }
         ++yashikiCount;
         return true;
