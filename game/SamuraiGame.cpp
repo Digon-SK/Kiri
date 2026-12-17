@@ -547,6 +547,7 @@ void SamuraiGame::onInit(Engine& e) {
     }
 
     // Arquitectura y cascadas de los parajes (antes de la vegetacion: anaden zonas despejadas)
+    const bool vegetation = e.config.getBool("world.vegetation", true);
     if (e.worldMap) {
         placeLandmarkProps(e);
         m_edo.build(e, m_meshes, m_flora, m_lm.boat);
@@ -560,8 +561,11 @@ void SamuraiGame::onInit(Engine& e) {
                                 vec2(float(EdoCity::kOriginX) + 1120.0f, float(EdoCity::kOriginZ) + 1056.0f));
     }
 
-    // Vegetacion (las zonas despejadas ya estan definidas: se leen desde los hilos)
-    if (e.worldMap) {
+    // Vegetacion (las zonas despejadas ya estan definidas: se leen desde los hilos).
+    // world.vegetation = 0 la quita del mapa entero: follaje, bosques, flores y los arboles de Edo.
+    if (!vegetation) {
+        HZ_INFO("Vegetacion desactivada (world.vegetation = 0)");
+    } else if (e.worldMap) {
         m_flora = buildFloraMeshes(e.renderer);
         registerBiomeFoliage(e.foliage, e.foliageFar, m_meshes, m_flora, e.worldMap, &m_clearZones, m_landmarks.set);
         registerLandmarkFoliage(e.foliage, m_meshes, m_flora, m_lm, m_landmarks, &m_clearZones);
@@ -796,7 +800,7 @@ void SamuraiGame::updateFreeCamera(Engine& e, float dt) {
 
 void SamuraiGame::perfBisect(Engine& e, float dt) {
     static const char* names[] = {"base", "sin vegetacion", "sin sombras", "sin bloom", "sin HUD", "sin personajes",
-                                  "sin props/particulas", "sin contornos", "base final"};
+                                  "sin props/particulas", "base final"};
     constexpr int kSteps = int(std::size(names));
     if (m_time < 16.0f || m_bisectStep >= kSteps) return;
     m_bisectMs += double(dt) * 1000.0;
@@ -818,7 +822,6 @@ void SamuraiGame::perfBisect(Engine& e, float dt) {
     m_hideHud = step == 4;
     m_hideChars = step == 5;
     m_hideProps = step == 6;
-    s.post.outlines = step == 7 ? false : saved.post.outlines;
     e.renderer.applySettings();
 }
 
@@ -1279,15 +1282,7 @@ void SamuraiGame::devKeys(Engine& e) {
     Input& in = e.input;
     RenderSettings& s = e.settings;
     auto info = [&](const std::string& t) { message(t, vec4(0.8f, 0.9f, 1.0f, 1.0f), 1.5f); };
-    if (in.pressed(Key::F1)) {
-        s.applyStyle(VisualStyle((int(s.style) + 1) % int(VisualStyle::Count)));
-        e.renderer.applySettings();
-        info(std::string("Estilo: ") + toString(s.style));
-    }
-    if (in.pressed(Key::F2)) {
-        s.lighting = LightingMode((int(s.lighting) + 1) % int(LightingMode::Count));
-        info(std::string("Iluminación: ") + toString(s.lighting));
-    }
+    if (in.pressed(Key::F1)) m_uiHidden = !m_uiHidden;  // mostrar / ocultar toda la interfaz
     if (in.pressed(Key::F3)) {
         s.post.bloom = BloomMode((int(s.post.bloom) + 1) % int(BloomMode::Count));
         info(toString(s.post.bloom));
@@ -1297,22 +1292,13 @@ void SamuraiGame::devKeys(Engine& e) {
         s.post.trails = !s.post.trails;
         info(s.post.trails ? "Trails: sí" : "Trails: no");
     }
-    if (in.pressed(Key::F6)) {
-        s.post.outlines = !s.post.outlines;
-        info(s.post.outlines ? "Contornos: sí" : "Contornos: no");
-    }
-    if (in.pressed(Key::F7)) {
-        s.psxVertexSnap = !s.psxVertexSnap;
-        info(s.psxVertexSnap ? "Vértices temblorosos (PSX): sí" : "Vértices temblorosos (PSX): no");
-    }
     if (in.pressed(Key::F8)) {
         s.post.depthOfField = !s.post.depthOfField;
         info(s.post.depthOfField ? "Profundidad de campo: sí" : "Profundidad de campo: no");
     }
     if (in.pressed(Key::F9)) {
-        VisualStyle st = s.style;
         s.applyPreset(QualityPreset((int(s.preset) + 1) % 5));
-        s.applyStyle(st);
+        s.applyLook();
         e.renderer.applySettings();
         info(std::string("Calidad: ") + toString(s.preset));
     }
@@ -1454,7 +1440,7 @@ void SamuraiGame::onRender(Engine& e) {
         const bool flying = m_freeCam;
         m_map.draw(e, flying ? e.camera.position : m_player.position(e.physics), flying ? e.camera.forward() : m_player.forward(), flying,
                    m_mapMarkers);
-    } else if (!m_hideHud) {
+    } else if (!m_hideHud && !m_uiHidden) {
         drawHud(e);
     }
 }
@@ -1560,8 +1546,8 @@ void SamuraiGame::drawHud(Engine& e) {
             "Tab liberar raton - H ocultar ayuda",
             "",
             "SANDBOX: G ronin - B lanzar caja - K ragdoll",
-            "GRAFICOS: F1 estilo - F2 luz - F3 bloom",
-            "F5 color YCbCr - F6 contornos - F7 PSX - F8 DOF",
+            "F1 ocultar interfaz - F3 bloom - F5 color YCbCr",
+            "F8 DOF",
             "F9 calidad - [ ] hora - T tiempo - Inicio libre",
             "Y trails (estelas)",
             "M mapa (clic der. viajar) - N limite de FPS",
@@ -1574,7 +1560,7 @@ void SamuraiGame::drawHud(Engine& e) {
             "Inicio: bajar a pie aqui / volver a volar",
             "Tab liberar raton - H ocultar ayuda - Esc salir",
             "",
-            "F1 estilo - F9 calidad - [ ] hora - T tiempo",
+            "F1 ocultar interfaz - F9 calidad - [ ] hora - T tiempo",
         };
         const char* const* lines = m_explore ? explore : kGameHelp;
         const size_t count = m_explore ? std::size(explore) : std::size(kGameHelp);

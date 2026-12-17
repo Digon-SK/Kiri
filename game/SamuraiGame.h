@@ -162,6 +162,7 @@ private:
     double m_bisectMs = 0.0;
     int m_bisectFrames = 0;
     bool m_hideHud = false, m_hideChars = false, m_hideProps = false;
+    bool m_uiHidden = false;    // F1: sin interfaz (para mirar o capturar el juego)
     int m_demo = 0;          // HZ_SAMURAI_DEMO: duelo automatico para pruebas
     float m_demoTimer = 0.0f;
 };
